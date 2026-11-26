@@ -23,6 +23,7 @@ setup(
         'console_scripts': [
             'vision_node = hydrone_vision.vision_node:main',
             'pad_detector_node = hydrone_vision.pad_detector_node:main',
+            'qr_reader_node = hydrone_vision.qr_reader_node:main',
         ],
     },
 )
