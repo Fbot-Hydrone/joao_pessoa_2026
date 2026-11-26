@@ -99,7 +99,7 @@ class KnownStack:
             origin = np.r_[pose[:2] + R @ s, pose[2] + self.locp.mount[2]]
             pts = np.column_stack([(lvl[:, :2] @ R.T) + origin[:2], lvl[:, 2] + origin[2]])
             scan_nav = (pts, origin)
-        self.cmd = self.mission.step(t, pose, self.fix, f.qr, scan_nav, self.mux.mode)
+        self.cmd = self.mission.step(t, pose, self.fix, f.qr, scan_nav, self.mux.mode, odom=odom)
         self.mux.request(self.cmd.source, t)
         self.yaw_est = pose[3]
         self._cmd_prev = np.asarray(self.cmd.velocity, dtype=float) if self.cmd.kind == 'velocity' \

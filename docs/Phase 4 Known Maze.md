@@ -72,7 +72,7 @@ All velocities go through the beam guard. Planning inside uses the map rasterise
 | start pose 12° / 15 cm off the prior | done, all 5 QR, landed within 0.1 m |
 
 | moved passage (r5→r6 0.5 m off the map) | the sweep found it open from +0.4 to +0.6 m and centred at +0.50; done, all 5 QR, landed 0.19 m off |
-| LIO dead 40 s mid-maze, back 2.8 m off | flew on the map pose alone, re-anchored when LIO returned; done, all 5 QR, landed 0.08 m off, pose error max 0.118 m |
+| LIO dead 40 s mid-maze, back 2.8 m off | flew on the map pose alone, re-anchored when LIO returned; done, all 5 QR, landed 0.08 m off, pose error max 0.118 m (2026-09; no longer holds, see Known limits) |
 | passage walled up (no route left) | blocked by VERIFY/SEARCH, the explorer took over; no contact (min clearance 0.044 m), landed inside (the maze is a chain, so the exit was unreachable) |
 
 ### BiguaSim (machine 1, `biguasim.yaml`, 2026-09-30)
@@ -141,3 +141,5 @@ every 3 s (`observe_perceive_s`) and afresh at `take_over`.
 - The soft passages are guesses from a render. VERIFY/SEARCH copes with a shifted passage, and a missing one ends in the explorer. A BiguaSim teleport survey gives the exact sim layout.
 - The fake QR detector assumes a forward camera with 70° FOV reading up to 1.3 m. The real camera's mount and range will set `spin` and the look points.
 - Outside, beyond ~3 m from the structure, the map pose weakens (few walls in view) and flying is back on re-anchored LIO. That's by design.
+- **Start placement.** The drone only has to sit roughly on the takeoff pad, nose as in the map: the localizer starts from the map's takeoff pose with ~0.25 m / 20° of doubt and finds the real spot from the walls. The pad check before takeoff (refuse if the pose moves > 0.15 m while sitting) used to watch the flying pose, so that correction looked like a broken LIO and a drone set down 15 cm off refused every takeoff (`test_start_pose_off_the_prior`, failing since the check went in on 2026-09-30). It now watches the raw LIO odometry (2026-11-26).
+- **LIO dying inside.** `test_lio_dying_inside_is_flown_through_on_the_map` fails: with the LIO gone for 40 s, the map pose alone drifts to ~0.7 m. Accepted for the CBR (2026-11-26): the fallback is weaker than the table above says.

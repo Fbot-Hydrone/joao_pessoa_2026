@@ -4,6 +4,7 @@ phase4_known_node — thin ROS wrapper around the known-map Phase 4 mission
 (hydrone_mission/phase4/known_mission.py): fly the rulebook maze by its walls.
 
 in   /hydrone/nav/odom            the pose that flies (pose_mux), map frame
+     /hydrone/lio/odom            the raw LIO, for the pad check before takeoff
      /hydrone/nav/mode            which source the mux is using
      /beam_localizer/beams        levelled beams (passage checks)
      /beam_localizer/sectors      guard sectors
@@ -66,6 +67,7 @@ class KnownNode(MavrosMissionNode):
             ('lidar_mount', [0.0, 0.0, 0.1]),
             ('max_points', 15000),
             ('debug_hz', 2.0),
+            ('lio_odom', '/hydrone/lio/odom'),
         ])
         p = self.par
         self.km = KnownMap.from_yaml(p['map_yaml'])
@@ -82,9 +84,11 @@ class KnownNode(MavrosMissionNode):
         self.qr_new = []
         self.att = (0.0, 0.0)
         self.scan_body = None
+        self.lio = None
         rel = QoSProfile(reliability=ReliabilityPolicy.RELIABLE, depth=20)
         sq = qos_profile_sensor_data
         self.create_subscription(Odometry, '/hydrone/nav/odom', self._pose_cb, sq)
+        self.create_subscription(Odometry, p['lio_odom'], self._lio_cb, sq)
         self.create_subscription(String, '/hydrone/nav/mode', lambda m: setattr(self, 'mode', m.data), 10)
         self.create_subscription(LaserScan, '/beam_localizer/beams', self._beams_cb, sq)
         self.create_subscription(LaserScan, '/beam_localizer/sectors', self._sectors_cb, sq)
@@ -110,6 +114,10 @@ class KnownNode(MavrosMissionNode):
         yaw = quat_to_rpy(q.x, q.y, q.z, q.w)[2]
         # the glue wants (xyz, yaw); the core gets (x, y, z, yaw)
         self.set_pose(stamp_s(m.header), (np.array([p.x, p.y, p.z]), yaw))
+
+    def _lio_cb(self, m):
+        p, q = m.pose.pose.position, m.pose.pose.orientation
+        self.lio = (p.x, p.y, p.z, quat_to_rpy(q.x, q.y, q.z, q.w)[2])
 
     def _status_cb(self, m):
         self.healthy = m.level == DiagnosticStatus.OK
@@ -155,7 +163,7 @@ class KnownNode(MavrosMissionNode):
         xyz, yaw = self.pose
         pose = np.array([xyz[0], xyz[1], xyz[2], yaw])
         qr, self.qr_new = self.qr_new, []
-        cmd = self.mission.step(t, pose, fix, qr, self._scan_nav(), self.mode)
+        cmd = self.mission.step(t, pose, fix, qr, self._scan_nav(), self.mode, odom=self.lio)
         self.pub_source.publish(String(data=cmd.source))
         self.act(cmd, t)
 

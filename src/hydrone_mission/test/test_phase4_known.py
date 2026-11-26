@@ -125,3 +125,33 @@ def test_walled_up_passage_hands_over_to_the_explorer():
     assert res.done
     for t, way, xy in res.crossings:
         assert not opening_hit(world, 'door', xy, margin=0.2), f'door used at t={t}'
+
+
+def _sit_on_pad(map_drift, odom_drift, seconds=10.0):
+    """KnownMission on the pad: the map pose slides by map_drift (the localizer
+    finding the real spot), the raw LIO by odom_drift. Returns the last command."""
+    from hydrone_mission.phase4.known_mission import KnownMission
+    km = KnownMap.from_yaml(MAP)
+    m = KnownMission(km, KnownParams(explore_fallback=False))
+    x0, y0 = km.takeoff['center']
+    z0 = float(km.takeoff.get('top', 0.0)) + 0.08
+    cmd = None
+    for i in range(int(seconds * 10)):
+        t, k = i * 0.1, min(i / 30.0, 1.0)          # both slides done in 3 s
+        pose = np.array([x0 + map_drift * k, y0, z0, 0.0])
+        odom = np.array([odom_drift * k, 0.0, 0.0, 0.0])
+        cmd = m.step(t, pose, odom=odom)
+    return m, cmd
+
+
+def test_pad_check_ignores_the_localizer_correcting():
+    # set down 0.2 m off the pad centre: the map pose moves, the LIO doesn't
+    m, cmd = _sit_on_pad(map_drift=0.2, odom_drift=0.0)
+    assert cmd.kind == 'takeoff'
+    assert 'takeoff-refused' not in m.fallback_used
+
+
+def test_pad_check_refuses_a_drifting_lio():
+    m, cmd = _sit_on_pad(map_drift=0.0, odom_drift=0.3)
+    assert cmd.kind == 'hold'
+    assert 'takeoff-refused' in m.fallback_used

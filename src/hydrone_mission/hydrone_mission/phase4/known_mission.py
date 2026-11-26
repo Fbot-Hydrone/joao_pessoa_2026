@@ -127,7 +127,9 @@ class KnownMission:
         self._scan_nav = None
         self._cross = None
         self._pad_ref = None
+        self._pad_odom_ref = None
         self._pad_refused = False
+        self._odom = None               # raw LIO pose (x, y, z, yaw), odom frame
 
     # ── bookkeeping ─────────────────────────────────────────────────────────
     def say(self, msg):
@@ -188,9 +190,12 @@ class KnownMission:
         return make
 
     # ── the tick ────────────────────────────────────────────────────────────
-    def step(self, t, pose, fix=None, qr=(), scan_nav=None, mode='odom'):
+    def step(self, t, pose, fix=None, qr=(), scan_nav=None, mode='odom', odom=None):
         """pose (x, y, z, yaw) in the map frame, as the mux flies it.
-        fix: MapFix (beams, sectors); scan_nav: (points, origin) registered in the map frame."""
+        fix: MapFix (beams, sectors); scan_nav: (points, origin) registered in the map frame.
+        odom: the raw LIO pose (x, y, z, yaw), for the pad check; None = keep the last."""
+        if odom is not None:
+            self._odom = np.asarray(odom, dtype=float)
         c0 = time.perf_counter()
         self.t = t
         if self.t0 is None:
@@ -317,14 +322,22 @@ class KnownMission:
         # flyable on the pad, so this is the last chance to catch it
         if self._pad_ref is None:
             self._pad_ref = pos.copy()
+        # the drift is the raw LIO's: the flying pose also moves when the map
+        # localizer corrects a drone set down off the pad centre, which is it
+        # working, not breaking (a 15 cm placement error refused every takeoff)
+        if self._odom is not None and self._pad_odom_ref is None:
+            self._pad_odom_ref = self._odom.copy()
         # still on the pad until the pose actually rises (the glue may hold the
         # takeoff back a long time, waiting for the FCU home)
         if pos[2] - self._pad_ref[2] < 0.1:
-            drift = float(np.hypot(*(pos[:2] - self._pad_ref[:2])))
+            if self._pad_odom_ref is not None:
+                drift = float(np.hypot(*(self._odom[:2] - self._pad_odom_ref[:2])))
+            else:
+                drift = float(np.hypot(*(pos[:2] - self._pad_ref[:2])))
             if drift > self.p.pad_still or self._pad_refused:
                 if not self._pad_refused:
-                    self.say(f'REFUSING TAKEOFF: the pose drifted {drift:.2f} m while sitting on the pad '
-                             '(odometry broken?); restart the stack')
+                    self.say(f'REFUSING TAKEOFF: the odometry drifted {drift:.2f} m while sitting on the pad '
+                             '(LIO broken?); restart the stack')
                     self.fallback_used.append('takeoff-refused')
                     self._pad_refused = True
                 return Command('hold')
