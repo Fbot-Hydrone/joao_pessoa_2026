@@ -55,6 +55,8 @@ class MissionParams:
     goal_tol: float = 0.15
     replan_s: float = 1.0
     perceive_s: float = 0.5         # openings/frontiers refresh period
+    observe_perceive_s: float = 3.0 # the same while another mission flies: only take_over
+                                    # reads it, and it perceives afresh (CPU on the Nano)
     align_dist: float = 0.8         # stand-off in front of a window
     enter_depth: float = 0.6        # inside past the window before exploring
     exit_out: float = 1.0           # outside past the exit before going to land
@@ -198,15 +200,19 @@ class Mission:
         if self.t0 is None:
             self.t0, self.t_phase = t, t
             self.takeoff = pos.copy()
+        self._obs_pos = pos
         if scan is not None:
             self._ingest(*scan, pos)
-            if t - self._t_perceive >= self.p.perceive_s:
+            if t - self._t_perceive >= self.p.observe_perceive_s:
                 self._t_perceive = t
                 self._perceive(pos)
 
     def take_over(self, t, entrance_xy, inward):
         """Start flying from inside the structure, entered through entrance_xy."""
         self.t = t
+        if getattr(self, '_obs_pos', None) is not None:
+            self._t_perceive = t
+            self._perceive(self._obs_pos)       # observe() only refreshes every few s
         n = np.asarray(inward, dtype=float)
         if self.covered is not None and self.crop is not None:
             # the normal must point into the covered region

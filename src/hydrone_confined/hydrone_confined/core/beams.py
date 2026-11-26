@@ -121,7 +121,7 @@ def vertical_clearance(points, cone=np.deg2rad(20.0), radius=1.5, fov_top=np.deg
     return up, down
 
 
-def wall_yaw(points, band=(-0.3, 0.3), max_range=4.0, bin_=0.03, coarse_deg=1.0):
+def wall_yaw(points, band=(-0.3, 0.3), max_range=4.0, bin_=0.03, coarse_deg=1.0, max_points=3000):
     """Dominant wall direction of a rectilinear place, modulo 90 deg.
 
     Returns (theta in [0, pi/2), score): theta is the angle of a wall axis in
@@ -136,19 +136,25 @@ def wall_yaw(points, band=(-0.3, 0.3), max_range=4.0, bin_=0.03, coarse_deg=1.0)
     xy = xy[np.hypot(xy[:, 0], xy[:, 1]) <= max_range]
     if len(xy) < 30:
         return None, 0.0
+    # 111 angles over every return was most of beam_localizer's CPU on the Nano:
+    # the coarse pass only has to pick the degree, so it runs on a stride of the
+    # points; the fine pass and the score use them all, as before
+    sub = xy[::int(np.ceil(len(xy) / max_points))] if len(xy) > max_points else xy
 
-    def sharp(th):
+    def sharp(th, xy=xy):
         c, s = np.cos(th), np.sin(th)
         u = np.floor((xy[:, 0] * c + xy[:, 1] * s) / bin_).astype(np.int64)
         v = np.floor((-xy[:, 0] * s + xy[:, 1] * c) / bin_).astype(np.int64)
         return float((np.bincount(u - u.min()) ** 2).sum() + (np.bincount(v - v.min()) ** 2).sum())
 
     ths = np.deg2rad(np.arange(0.0, 90.0, coarse_deg))
-    sc = np.array([sharp(t) for t in ths])
+    sc = np.array([sharp(t, sub) for t in ths])
     best = ths[int(np.argmax(sc))]
     fine = best + np.deg2rad(np.arange(-coarse_deg, coarse_deg + 1e-9, 0.1))
     sf = np.array([sharp(t) for t in fine])
     th = float(fine[int(np.argmax(sf))]) % (np.pi / 2)
-    # how much the best beats a typical angle: 1 = no structure at all
-    score = float(sf.max() / max(np.median(sc), 1.0))
+    # how much the best beats a typical angle: 1 = no structure at all. The
+    # typical one from every 10th coarse angle, on all the points like the best
+    typical = np.median([sharp(t) for t in ths[::max(1, len(ths) // 9)]]) if sub is not xy else np.median(sc)
+    score = float(sf.max() / max(typical, 1.0))
     return th, score

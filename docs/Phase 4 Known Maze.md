@@ -99,6 +99,42 @@ Getting there took these fixes:
 
 Localizer: 34 ms/scan mean on this laptop (CPU clamped to powersave). The mission step is ~76 ms, most of it the explorer fallback's background grid: `explore_fallback:=false` drops it on a Nano/RPi5.
 
+## On the real Kopis (Jetson Nano)
+
+One command on the Nano: `nano_flight/run_phase4.sh` (competition folder;
+`nano_flight/deploy.sh 4` puts `cbr/phase4` in `~/cbr2026/jp_phase4` and
+builds `hydrone-jetson-lio:phase4`). The drone sits on the takeoff pad first:
+the LIO origin is where the stack starts.
+
+```bash
+NOGO=1 ./run_phase4.sh      # rehearsal: every check, never starts
+./run_phase4.sh             # the run
+```
+
+`phase4_real mission:=known lio_map:=false` + LEDs + `qr_reader_node`, then
+`scripts/start_gate.py`: READY (FCU home, disarmed, fresh EKF and LIO, still),
+gyro cal + the FCU's PreArm check, countdown, the checks again, then
+`/hydrone/phase4/start`. No bag; logs in `~/nano_flight/logs/p4_<date>/`.
+
+**QR** (`hydrone_vision/qr_reader.py`, `qr_reader_node`): the node opens the
+front camera itself (5 Hz), finds square high-contrast blobs and decodes each
+as an upscaled crop with OpenCV's wechat_qrcode, then publishes each letter
+once on `/hydrone/qr` (`[FASE 4] QR LIDO: A` in the log). On the rulebook's
+own codes (Fig. 11, `test/qr_codes/`) drawn as the C270 sees them
+(`scripts/qr_bench.py`): 100% to 1.0 m front-on, 80% at 1.25 m, 60% at 45°
+to 1.25 m, nothing past 1.5 m, and a 7 px motion blur kills it past 0.5 m.
+Nano: 17 ms a frame with no code, 39 ms with one. The Nano's OpenCV has no
+quirc, so `cv2.QRCodeDetector` there finds codes but never decodes them.
+The kinematic sim's fake reader assumes 70° and 1.3 m: the real one is
+shorter (~60° HFOV, ~1.0-1.25 m), so the look points may be too far.
+
+**CPU** (NOGO on the bench, 2026-11-26, before takeoff): ~6% idle with
+super_lio 87%, beam_localizer 80%, phase4_known_node 78%. py-spy put most of
+beam_localizer in `wall_yaw` (111 angles over every return) and most of the
+known node in the explorer fallback's opening detection while it only
+observes. Both cut: `wall_yaw` picks the degree on a 3000-point stride and refines on all points (a stride alone pushed the nominal map error to 0.151 m), `observe()` perceives
+every 3 s (`observe_perceive_s`) and afresh at `take_over`.
+
 ## Known limits
 - In `biguasim.yaml`, the teleport survey only half worked (scans from different poses disagree by up to ~1 m). Every BiguaSim passage has now been flown through, which confirms its passages. The rulebook's soft passages at the competition are handled online (VERIFY / SEARCH, crawl retry, explorer fallback).
 - The explorer-handover scenario (a passage walled up) exposed the explorer flying into a window sill at its 0.75 m band. It now uses 0.40 / 0.90 m for the handover.
