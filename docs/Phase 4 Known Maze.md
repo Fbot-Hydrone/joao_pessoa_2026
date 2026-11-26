@@ -132,7 +132,7 @@ shorter (~60° HFOV, ~1.0-1.25 m), so the look points may be too far.
 super_lio 87%, beam_localizer 80%, phase4_known_node 78%. py-spy put most of
 beam_localizer in `wall_yaw` (111 angles over every return) and most of the
 known node in the explorer fallback's opening detection while it only
-observes. Both cut: `wall_yaw` picks the degree on a 3000-point stride and refines on all points (a stride alone pushed the nominal map error to 0.151 m), `observe()` perceives
+observes. Both cut: `wall_yaw` scores every angle of a pass in one numpy go and picks the degree on a 1000-point stride, refining on all points (a stride alone pushed the nominal map error to 0.151 m; ~1.8x faster on the Nano, same yaw), `observe()` perceives
 every 3 s (`observe_perceive_s`) and afresh at `take_over`.
 
 ## Known limits
