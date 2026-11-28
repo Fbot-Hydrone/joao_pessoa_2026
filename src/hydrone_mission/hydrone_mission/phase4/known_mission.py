@@ -444,7 +444,7 @@ class KnownMission:
                 if self.elapsed() > 15.0:
                     self.say(f'could not face the QR code in {self.leg[1]}, going on')
                     self._next_leg(pos)
-                rate = float(np.clip(1.5 * err, -self.p.spin_rate, self.p.spin_rate))
+                rate = float(np.clip(1.5 * err, -0.5, 0.5))    # slower: holding xy in a small room
                 return self._hover(pos, self._goal, z, self.p.v_in, yaw_rate=rate)
             if self._t_faced is None:
                 self._t_faced = self.t

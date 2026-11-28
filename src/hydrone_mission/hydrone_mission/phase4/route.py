@@ -164,7 +164,12 @@ def look_points(room, long_split=1.3):
     return [c - ax * L / 4, c + ax * L / 4]
 
 
-def qr_looks(graph, room, standoff=0.7, margin=0.35):
+def _clip_mid(v, span, margin):
+    lo, hi = span[0] + margin, span[1] - margin
+    return 0.5 * (span[0] + span[1]) if lo > hi else float(np.clip(v, lo, hi))
+
+
+def qr_looks(graph, room, standoff=0.7, margin=0.45):
     """[(xy, yaw)]: in front of each known QR code in `room`, facing it."""
     r = graph.rooms[room]
     out = []
@@ -174,8 +179,9 @@ def qr_looks(graph, room, standoff=0.7, margin=0.35):
             continue
         p = q['xy'] + q['normal'] * standoff
         # keep clear of the room's other walls (the planner's inflation)
-        p = np.array([np.clip(p[0], r.x[0] + margin, r.x[1] - margin),
-                      np.clip(p[1], r.y[0] + margin, r.y[1] - margin)])
+        # (0.35 left b2, 0.94 x 0.89 m, swinging +-0.3 m against the guard in BiguaSim:
+        # a room narrower than 2 margins gets its centre on that axis)
+        p = np.array([_clip_mid(p[0], r.x, margin), _clip_mid(p[1], r.y, margin)])
         out.append((p, float(np.arctan2(-q['normal'][1], -q['normal'][0]))))
     return out
 
