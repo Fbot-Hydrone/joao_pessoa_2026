@@ -636,7 +636,9 @@ class KnownMission:
                 self.say(f'crossing {name} is taking too long, lining up again')
                 self.go('ALIGN')
         v = n * self.p.v_crawl - t * np.clip(1.2 * lateral, -0.1, 0.1)
-        return self._vel(v, pos, z, self.p.v_crawl)
+        # no beam guard here: it held the mini 0.3 m short of the wall twice (11-28),
+        # and walls cost nothing
+        return Command('velocity', velocity=np.array([v[0], v[1], self.nav.z_rate(pos, z)]))
 
     def _ph_go_land(self, pos, yaw):
         self.source = 'odom'
