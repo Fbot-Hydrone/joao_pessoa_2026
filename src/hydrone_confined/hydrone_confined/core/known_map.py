@@ -117,7 +117,7 @@ class PassageRef:
 class KnownMap:
 
     def __init__(self, walls, rooms=(), structure=None, arena=None, takeoff=None, landing=None,
-                 name='', roof_z=None):
+                 name='', roof_z=None, qr=None):
         self.walls = list(walls)
         self.rooms = list(rooms)
         self.structure = structure      # (x0, x1, y0, y1) roofed footprint, or None
@@ -126,6 +126,8 @@ class KnownMap:
         self.landing = landing          # (2,) or None
         self.name = name
         self.roof_z = roof_z
+        # known QR codes, optional: [{name, xy (2,) on the wall face, z, normal (2,) into the room}]
+        self.qr = list(qr or [])
         self._slices = {}
 
     # ── loading ─────────────────────────────────────────────────────────────
@@ -155,9 +157,12 @@ class KnownMap:
             to['center'] = np.array(to['center'], dtype=float)
         to['yaw'] = np.deg2rad(float(to.get('yaw_deg', 0.0)))
         lp = d.get('landing', {}).get('center')
+        qr = [{'name': q.get('name', f'qr{i}'), 'xy': np.array(q['at'], dtype=float),
+               'z': float(q.get('z', 0.75)), 'normal': np.array(q['faces'], dtype=float)}
+              for i, q in enumerate(d.get('qr', []))]
         return cls(walls, rooms, structure, arena, to,
                    None if lp is None else np.array(lp, dtype=float),
-                   d.get('name', ''), s.get('height') if s else None)
+                   d.get('name', ''), s.get('height') if s else None, qr)
 
     # ── queries ─────────────────────────────────────────────────────────────
     def passages(self, role=None):

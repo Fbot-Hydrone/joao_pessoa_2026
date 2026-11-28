@@ -46,6 +46,7 @@ Heights differ per passage: holes are passed at 0.41 m, windows at 1.1 m, doors 
 1. **TAKEOFF** to 1.1 m. It waits up to 6 s on the pad for a healthy map pose, then goes anyway on odometry (logged).
 2. **TO_ENTRY / ENTRY_HOLD**: fly outside to 0.9 m in front of the entrance and ask for the map pose. If it never becomes flyable (8 s), enter on odometry (logged).
 3. **The tour**: a depth-first walk over the room graph, nearest first, the exit room last. At each look point it turns once around (0.8 rad/s) so a camera sees every wall. Long rooms get two look points.
+   **Known QR positions** (`qr:` in the map, optional), with the explorer fallback off (the real drone): only the rooms holding a code get looks, one per code, 0.7 m in front of it (kept 0.35 m off the room's other walls), turning to face it and holding 3 s (`qr_hold`) for the reader. Rooms without a code are only flown through. On the rulebook map with the organisers' positions (2026-11-28) this cut the sim tour from ~210 s to ~148 s, all 5 read, min clearance 0.16 m. With the fallback on it keeps the full spins: the explorer maps from them, and without them it hit the entry wall after taking over from a walled-up passage.
 4. **Passages**:
    - **ALIGN** 0.45 m in front, at the passage's own height.
    - **VERIFY**: the beam straight through, and the beams 15° to either side, must all see ≥ 0.3 m past the wall line. One beam alone can pass along the edge of a gap the body won't fit through.
@@ -117,9 +118,13 @@ gyro cal + the FCU's PreArm check, countdown, the checks again, then
 `/hydrone/phase4/start`. No bag; logs in `~/nano_flight/logs/p4_<date>/`.
 
 **QR** (`hydrone_vision/qr_reader.py`, `qr_reader_node`): the node opens the
-front camera itself (5 Hz), finds square high-contrast blobs and decodes each
+front camera itself (`qr_rate`, 2 Hz: at 5 Hz it took ~40% of a Nano core next to the LIO), finds square high-contrast blobs and decodes each
 as an upscaled crop with OpenCV's wechat_qrcode, then publishes each letter
-once on `/hydrone/qr` (`[FASE 4] QR LIDO: A` in the log). On the rulebook's
+once on `/hydrone/qr` (`[FASE 4] QR LIDO: A` in the log). `/hydrone/qr/seen`
+holds everything read so far (`2/5: A C`), latched, so `ros2 topic echo
+/hydrone/qr/seen` answers at any time. Each new read also saves the frame with
+the letter written on it to `qr_save_dir` (`/ws/maps/qr_reads` = the Nano's
+`~/cbr2026/jp_phase4/maps/qr_reads/<HHMMSS>_<letter>.jpg`). On the rulebook's
 own codes (Fig. 11, `test/qr_codes/`) drawn as the C270 sees them
 (`scripts/qr_bench.py`): 100% to 1.0 m front-on, 80% at 1.25 m, 60% at 45°
 to 1.25 m, nothing past 1.5 m, and a 7 px motion blur kills it past 0.5 m.
@@ -134,6 +139,15 @@ beam_localizer in `wall_yaw` (111 angles over every return) and most of the
 known node in the explorer fallback's opening detection while it only
 observes. Both cut: `wall_yaw` scores every angle of a pass in one numpy go and picks the degree on a 1000-point stride, refining on all points (a stride alone pushed the nominal map error to 0.151 m; ~1.8x faster on the Nano, same yaw), `observe()` perceives
 every 3 s (`observe_perceive_s`) and afresh at `take_over`.
+
+**2026-11-27 flight**: took off, then the height swung ±0.6 m in front of the
+entrance (rangefinder-confirmed) and it hit the window wall. The mission step
+was 200-400 ms on the Nano under flight load (explorer fallback), plus ~1 s the
+first time each planner raster was built, so the velocity reached the FCU at
+2-5 Hz with 1 s gaps and the glue replayed stale commands for up to 2 s.
+`phase4_real` now runs the known node with `explore_fallback: false` and
+`stale_s: 0.5`, and both rasters are built at start: 2-6 ms a step on the Nano
+(no walled-up-passage fallback on the real drone).
 
 ## Known limits
 - In `biguasim.yaml`, the teleport survey only half worked (scans from different poses disagree by up to ~1 m). Every BiguaSim passage has now been flown through, which confirms its passages. The rulebook's soft passages at the competition are handled online (VERIFY / SEARCH, crawl retry, explorer fallback).

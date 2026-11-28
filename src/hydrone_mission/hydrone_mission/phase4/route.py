@@ -10,8 +10,11 @@ the exit. Each room gets look points: its centre, or two along the long side
 when it is long. At a look point the drone turns once around so a camera
 sees every wall (QR codes).
 
+When the map knows where the QR codes are (km.qr) and graph.use_qr, only the
+rooms holding one get looks: one per code, standing qr_standoff in front of it, facing it.
+
 Legs, in order:
-  ('look', room, xy)            go there inside the room, turn around
+  ('look', room, xy[, yaw])     go there inside the room, turn around (or face yaw)
   ('cross', passage, a, b)      from room a through the passage into room b
   ('move', room, xy)            open seam: just fly
   ('exit', passage, room)       through the exit window, out
@@ -55,6 +58,7 @@ class RoomGraph:
                 seam = self._open_seam(self.rooms[na], self.rooms[nb], cruise_z)
                 if seam is not None:
                     self.edges.append(Edge(na, nb, 'open', seam=seam))
+        self.use_qr = True              # face km.qr when there are any (see plan_tour)
         self.entry = self._room_behind('entry')
         self.exit = self._room_behind('exit')
 
@@ -160,6 +164,22 @@ def look_points(room, long_split=1.3):
     return [c - ax * L / 4, c + ax * L / 4]
 
 
+def qr_looks(graph, room, standoff=0.7, margin=0.35):
+    """[(xy, yaw)]: in front of each known QR code in `room`, facing it."""
+    r = graph.rooms[room]
+    out = []
+    for q in graph.km.qr:
+        inside = graph.km.room_at(q['xy'] + q['normal'] * 0.2)
+        if inside is None or inside.name != room:
+            continue
+        p = q['xy'] + q['normal'] * standoff
+        # keep clear of the room's other walls (the planner's inflation)
+        p = np.array([np.clip(p[0], r.x[0] + margin, r.x[1] - margin),
+                      np.clip(p[1], r.y[0] + margin, r.y[1] - margin)])
+        out.append((p, float(np.arctan2(-q['normal'][1], -q['normal'][0]))))
+    return out
+
+
 def plan_tour(graph, start, visited=(), end=None):
     """Legs covering every reachable, not yet visited room from `start`, ending in `end`."""
     end = end or graph.exit
@@ -176,6 +196,10 @@ def plan_tour(graph, start, visited=(), end=None):
 
     def visit(r):
         seen.add(r)
+        if graph.km.qr and graph.use_qr:
+            for q, yaw in qr_looks(graph, r):
+                legs.append(('look', r, q, yaw))
+            return
         for q in look_points(graph.rooms[r]):
             legs.append(('look', r, q))
 

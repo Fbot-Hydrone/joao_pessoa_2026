@@ -46,7 +46,7 @@ def fly(name):
     if name not in _cache:
         km = KnownMap.from_yaml(MAP)
         wkw, skw = SCENARIOS[name]
-        world = from_known_map(km, qr=5, seed=2, **wkw)
+        world = from_known_map(km, qr='map' if km.qr else 5, seed=2, **wkw)
         stack = KnownStack(km, KnownParams())
         err = []
 
