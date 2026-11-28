@@ -149,6 +149,25 @@ first time each planner raster was built, so the velocity reached the FCU at
 `stale_s: 0.5`, and both rasters are built at start: 2-6 ms a step on the Nano
 (no walled-up-passage fallback on the real drone).
 
+**2026-11-28 warmup**: height held (1.09-1.12 m) but the entrance looked
+closed: its beam read 0.12 m, the localizer's `min_range`. Likely the lidar
+seeing the Kopis' own guards/camera, which also kept the beam guard pushing
+the drone off itself. The wall sweep found nothing and the replan from outside
+did `plan_tour(None)`: `KeyError`, the node died with the drone in the air.
+The rangefinder also showed the LIO z ~0.2 m low in the air (nav 1.10 = 1.30
+true, over the pad and the floor alike), so the second run went in high and
+touched the window top.
+Now on the real drone:
+- `min_range: 0.22` on the localizer, and the mission ignores beams under 0.25 m.
+- `z_bias: 0.2`: heights are flown on nav z + 0.2. `z_bias_rng:=true` learns
+  it from the rangefinder instead (away from the pad edges), starting at 0.2.
+- **Never lands on its own inside** (rules: walls cost nothing, landing off
+  the pad ends the attempt). A passage still closed after the search, or with
+  no route left, is crossed at its map position anyway (`forced:<name>` in
+  `fallback_used`); the entrance gets one retry from ENTRY_HOLD first. No
+  route at all: HOLD. A mission step that raises hovers for that tick and
+  tries again. Only the landing pad after the exit lands.
+
 ## Known limits
 - In `biguasim.yaml`, the teleport survey only half worked (scans from different poses disagree by up to ~1 m). Every BiguaSim passage has now been flown through, which confirms its passages. The rulebook's soft passages at the competition are handled online (VERIFY / SEARCH, crawl retry, explorer fallback).
 - The explorer-handover scenario (a passage walled up) exposed the explorer flying into a window sill at its 0.75 m band. It now uses 0.40 / 0.90 m for the handover.

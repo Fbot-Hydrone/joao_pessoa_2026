@@ -180,7 +180,10 @@ def _launch_setup(context, *args, **kwargs):
             Node(package='hydrone_confined', executable='beam_localizer_node', name='beam_localizer',
                  output='screen',
                  parameters=[{'map_yaml': map_yaml, 'cloud': '/livox/lidar', 'cloud_type': 'livox',
-                              'mount_xyz': mount_xyz}]),
+                              'mount_xyz': mount_xyz,
+                              # the Kopis' guards/camera return at ~0.12-0.13 m (11-28 warmup:
+                              # the entrance "closed" at 0.12 m, the guard pushing off itself)
+                              'min_range': 0.22}]),
             Node(package='hydrone_confined', executable='pose_mux_node', name='pose_mux', output='screen',
                  parameters=[{'map_yaml': map_yaml, 'odom': '/hydrone/lio/odom'}]),
             Node(package='hydrone_mission', executable='phase4_known_node', output='screen',
@@ -195,7 +198,9 @@ def _launch_setup(context, *args, **kwargs):
                               'stale_s': 1.0,
                               # the LIO z read ~0.2 m low in the air on 11-27/28 (rangefinder):
                               # flew the entrance into its top. Heights are flown on z + this
-                              'z_bias': 0.2}]),
+                              'z_bias': 0.2,
+                              # z_bias_rng:=true learns it from the rangefinder instead (from 0.2)
+                              'z_bias_rng': lc('z_bias_rng').lower() == 'true'}]),
         ]
 
     # camera light for the dark maze; colors and pins in hydrone_leds
@@ -276,6 +281,8 @@ def generate_launch_description():
             description='qr_reader_node on the front camera, publishing /hydrone/qr. '
                         'false when something else holds the camera (phase 3 gestures).'),
         DeclareLaunchArgument('qr_camera', default_value='/dev/video0'),
+        DeclareLaunchArgument('z_bias_rng', default_value='false',
+                              description='known mission: learn the LIO z bias from the rangefinder'),
         DeclareLaunchArgument('qr_rate', default_value='2.0',
                               description='decode rate (Hz): 5 cost ~40% of a Nano core next to the LIO'),
         DeclareLaunchArgument('qr_save_dir', default_value='/ws/maps/qr_reads',

@@ -31,7 +31,7 @@ from rclpy.qos import QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
 from diagnostic_msgs.msg import DiagnosticStatus
 from geometry_msgs.msg import Point, PoseStamped
 from nav_msgs.msg import Odometry, Path
-from sensor_msgs.msg import Imu, LaserScan, PointCloud2
+from sensor_msgs.msg import Imu, LaserScan, PointCloud2, Range
 from std_msgs.msg import ColorRGBA, String
 from visualization_msgs.msg import Marker, MarkerArray
 
@@ -63,6 +63,9 @@ class KnownNode(MavrosMissionNode):
             ('spin', True),
             ('qr_target', 5),
             ('z_bias', 0.0),
+            ('z_bias_rng', False),              # learn z_bias from the rangefinder (starts at z_bias)
+            ('rng_topic', '/mavros/rangefinder/rangefinder'),
+            ('rng_below', 0.096),               # m sensor under base_link (RNGFND1_POS_Z)
             ('explore_fallback', True),
             ('cloud', '/livox/lidar_pc'),
             ('cloud_type', 'pc2'),              # pc2 / livox
@@ -95,6 +98,8 @@ class KnownNode(MavrosMissionNode):
         self.create_subscription(LaserScan, '/beam_localizer/beams', self._beams_cb, sq)
         self.create_subscription(LaserScan, '/beam_localizer/sectors', self._sectors_cb, sq)
         self.create_subscription(DiagnosticStatus, '/beam_localizer/status', self._status_cb, 10)
+        if p['z_bias_rng']:
+            self.create_subscription(Range, p['rng_topic'], self._rng_cb, sq)
         self.create_subscription(String, '/hydrone/qr', lambda m: self.qr_new.append(m.data), rel)
         if kp.explore_fallback:
             if p['cloud_type'] == 'livox':
@@ -120,6 +125,24 @@ class KnownNode(MavrosMissionNode):
     def _lio_cb(self, m):
         p, q = m.pose.pose.position, m.pose.pose.orientation
         self.lio = (p.x, p.y, p.z, quat_to_rpy(q.x, q.y, q.z, q.w)[2])
+
+    def _rng_cb(self, m):
+        """z_bias = true base_link z (what's under us + range) - nav z, slowly.
+        Only clear of the pad's edges, where a tilt or drift flips pad/floor."""
+        if self.pose is None or not (0.08 < m.range < 4.0):
+            return
+        xyz = self.pose[0]
+        to = self.km.takeoff
+        if 'center' in to and 'size' in to:
+            d = np.abs(xyz[:2] - to['center']) - np.asarray(to['size']) / 2
+            if np.all(d < 0.2) and np.any(d > -0.2):
+                return                          # within 0.2 m of the pad's edge
+        meas = self.km.support_at(xyz[:2]) + m.range + self.par['rng_below'] - xyz[2]
+        mp = self.mission.p
+        if abs(meas - mp.z_bias) > 0.3:
+            return                              # a wall bottom, a person, a jump: not the floor
+        mp.z_bias = float(np.clip(mp.z_bias + 0.05 * (meas - mp.z_bias), -0.5, 0.5))
+        self.get_logger().info(f'z_bias {mp.z_bias:+.2f} (rangefinder)', throttle_duration_sec=10.0)
 
     def _status_cb(self, m):
         self.healthy = m.level == DiagnosticStatus.OK
@@ -168,11 +191,14 @@ class KnownNode(MavrosMissionNode):
         try:
             cmd = self.mission.step(t, pose, fix, qr, self._scan_nav(), self.mode, odom=self.lio)
         except Exception:
-            # a dead node leaves the drone hovering with nobody flying it (11-28 warmup): land
-            self.get_logger().error('mission step raised, LANDING:\n' + traceback.format_exc())
-            self.mission.phase = 'LAND'
-            self.act(Command('land', debug={'phase': 'LAND', 'source': 'odom', 'qr': [],
-                                            'fallback_used': ['crashed'], 'path': None}), t)
+            # never leave the drone without a command, and never land it inside
+            # (that ends the attempt): hover this tick, try again on the next scan
+            self.get_logger().error('mission step raised, hovering:\n' + traceback.format_exc(),
+                                    throttle_duration_sec=2.0)
+            self.act(Command('velocity', velocity=np.zeros(3), source=self.mission.source,
+                             debug={'phase': self.mission.phase, 'source': self.mission.source,
+                                    'qr': list(self.mission.qr_seen),
+                                    'fallback_used': ['step-raised'], 'path': None}), t)
             return
         self.pub_source.publish(String(data=cmd.source))
         self.act(cmd, t)

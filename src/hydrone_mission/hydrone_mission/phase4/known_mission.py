@@ -58,7 +58,8 @@ class KnownParams:
     spin: bool = True               # turn around at each look point (camera)
     spin_rate: float = 0.8          # rad/s
     look_hold: float = 1.0          # s when not spinning
-    qr_hold: float = 3.0            # s facing a known QR code (the reader decodes at ~2 Hz)
+    qr_hold: float = 5.0            # s facing a known QR code (reader at ~2 Hz, the C922 misses frames)
+    min_beam: float = 0.25          # m: shorter beams are the airframe (11-28: entrance 'closed' at 0.12)
     qr_target: int = 5
     verify_s: float = 1.5
     passage_clear: float = 0.3      # forward beam must reach this past the wall line
@@ -303,6 +304,10 @@ class KnownMission:
 
     def _replan(self, pos, why):
         here = self._cross['from'] if self.phase in ('VERIFY', 'SEARCH', 'ALIGN') else self.room(pos[:2])
+        if here is None:
+            # outside, at the entrance: nothing to replan from (KeyError: None, 11-28)
+            self._force_cross(why)
+            return
         if self.heading_out:
             legs = exit_legs(self.graph, here)
         else:
@@ -314,10 +319,25 @@ class KnownMission:
         self.say(f'{why}: replanned from {here}, {len(legs)} legs')
         self._next_leg(pos)
 
+    def _force_cross(self, why):
+        """Go through the passage being crossed at its map position anyway: walls
+        cost nothing, landing anywhere but the pad ends the attempt."""
+        p = self._cross['p']
+        for e in self.graph.edges:
+            if e.passage is p:
+                e.blocked = False
+        self._shift.pop(p.name, None)
+        self.fallback_used.append(f'forced:{p.name}')
+        self.go('CRAWL', f'{why}: crossing {p.name} at its map position anyway')
+
     def _to_explore(self, pos, why):
         if self.explore is None:
-            self.fallback_used.append('land')
-            self.go('LAND', why)
+            if self._cross is not None and self.phase in ('ALIGN', 'VERIFY', 'SEARCH', 'CRAWL'):
+                self._force_cross(why)
+            else:
+                self.fallback_used.append('hold')
+                self.say(f'{why}: no explorer, holding here')
+                self.go('HOLD')
             return
         self.fallback_used.append('explore')
         self.say(f'FALLBACK: {why}: the generic explorer takes over')
@@ -371,7 +391,8 @@ class KnownMission:
         if arrived:
             self.go('ENTRY_HOLD')
         elif not ok and self.elapsed() > 20.0:
-            self.go('LAND', 'no way to the entrance')
+            # ENTRY_HOLD flies straight to the same point, no planner
+            self.go('ENTRY_HOLD', 'no planned way to the entrance, flying straight')
         return cmd
 
     def _ph_entry_hold(self, pos, yaw):
@@ -465,8 +486,13 @@ class KnownMission:
         if b is None:
             return None
         want = np.arctan2(d[1], d[0]) - yaw
-        k = int(np.argmin(np.abs((b.angles - want + np.pi) % (2 * np.pi) - np.pi)))
-        return float(b.ranges[k])
+        off = np.abs((b.angles - want + np.pi) % (2 * np.pi) - np.pi)
+        step = 2 * np.pi / max(len(b.angles), 1)
+        for k in np.argsort(off)[:3]:
+            r = float(b.ranges[k])
+            if off[k] <= 1.5 * step and np.isfinite(r) and r >= self.p.min_beam:
+                return r
+        return None
 
     def _passage_open(self, pos, yaw, gap_center, n):
         """(open, centre range): the beam through the gap and the ones 15 deg to
@@ -535,7 +561,7 @@ class KnownMission:
                 # is far more likely our pose than the rulebook. Back out and retry once
                 self._entry_tries += 1
                 if self._entry_tries > 1:
-                    self.go('LAND', f'{p.name} still looks closed')
+                    self._force_cross(f'{p.name} still looks closed')
                 else:
                     self._shift.pop(p.name, None)
                     self.go('ENTRY_HOLD', f'{p.name} looks closed, backing out to try again')
@@ -619,8 +645,11 @@ class KnownMission:
             self.go('LAND', f'over the pad at {np.round(self.landing, 2)}')
             return Command('land')
         if not ok and self.elapsed() > 10.0:
-            self.go('LAND', 'no way to the landing pad, landing here')
-            return Command('land')
+            # no plan: straight there (outside, only the pad and the structure around)
+            cmd = self._hover(pos, self.landing, self.p.out_z, self.p.v_out)
+            if np.linalg.norm(self.landing - pos[:2]) < self.p.goal_tol:
+                self.go('LAND', f'over the pad at {np.round(self.landing, 2)}')
+                return Command('land')
         return cmd
 
     def _ph_explore(self, pos, yaw):
@@ -632,3 +661,6 @@ class KnownMission:
 
     def _ph_land(self, pos, yaw):
         return Command('land')
+
+    def _ph_hold(self, pos, yaw):
+        return self._hover(pos, pos[:2], pos[2], self.p.v_crawl)

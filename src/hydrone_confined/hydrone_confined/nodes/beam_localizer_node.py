@@ -66,6 +66,7 @@ class BeamLocalizerNode(Node):
             ('mount_xyz', [0.0, 0.0, 0.1]),     # sensor over base_link
             ('n_beams', 24),
             ('n_sectors', 16),
+            ('min_range', 0.12),               # m: closer returns are the airframe
             ('start_xy_yaw', [0.0]),            # [x, y, yaw_deg] overrides the map's takeoff
             ('start_z', -1.0),
             ('max_points', 30000),
@@ -75,7 +76,7 @@ class BeamLocalizerNode(Node):
         if not p['map_yaml']:
             raise RuntimeError('beam_localizer: map_yaml is required')
         self.km = KnownMap.from_yaml(p['map_yaml'])
-        lp = MapLocParams(beams=BeamParams(n=int(p['n_beams'])), sectors=int(p['n_sectors']),
+        lp = MapLocParams(beams=BeamParams(n=int(p['n_beams']), min_range=float(p['min_range'])), sectors=int(p['n_sectors']),
                           mount=tuple(float(v) for v in p['mount_xyz']))
         self.loc = MapLocalization(self.km, lp)
         to = self.km.takeoff
