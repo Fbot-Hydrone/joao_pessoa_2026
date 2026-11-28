@@ -59,7 +59,7 @@ class KnownParams:
     spin_rate: float = 0.8          # rad/s
     look_hold: float = 1.0          # s when not spinning
     qr_hold: float = 5.0            # s facing a known QR code (reader at ~2 Hz, the C922 misses frames)
-    min_beam: float = 0.25          # m: shorter beams are the airframe (11-28: entrance 'closed' at 0.12)
+    min_beam: float = 0.12          # m, as beams.py; the airframe isn't seen (11-28 bench: no return within 0.6 m)
     qr_target: int = 5
     verify_s: float = 1.5
     passage_clear: float = 0.3      # forward beam must reach this past the wall line

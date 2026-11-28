@@ -180,10 +180,7 @@ def _launch_setup(context, *args, **kwargs):
             Node(package='hydrone_confined', executable='beam_localizer_node', name='beam_localizer',
                  output='screen',
                  parameters=[{'map_yaml': map_yaml, 'cloud': '/livox/lidar', 'cloud_type': 'livox',
-                              'mount_xyz': mount_xyz,
-                              # the Kopis' guards/camera return at ~0.12-0.13 m (11-28 warmup:
-                              # the entrance "closed" at 0.12 m, the guard pushing off itself)
-                              'min_range': 0.22}]),
+                              'mount_xyz': mount_xyz}]),
             Node(package='hydrone_confined', executable='pose_mux_node', name='pose_mux', output='screen',
                  parameters=[{'map_yaml': map_yaml, 'odom': '/hydrone/lio/odom'}]),
             Node(package='hydrone_mission', executable='phase4_known_node', output='screen',
