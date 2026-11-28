@@ -113,6 +113,9 @@ class KnownMission:
         self.landing = known_map.landing
         self.step_ms = []
         self._rasters = {}
+        # built now: the first one in flight took ~1 s on the Nano, a second with a stale command
+        self._raster(self.p.out_z, 'out')
+        self._raster(self.p.cruise_z, 'in')
         self._spun = 0.0
         self._last_yaw = None
         self._blocked_since = None

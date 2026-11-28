@@ -186,7 +186,12 @@ def _launch_setup(context, *args, **kwargs):
             Node(package='hydrone_mission', executable='phase4_known_node', output='screen',
                  parameters=[{'map_yaml': map_yaml, 'lidar_mount': mount_xyz,
                               'cloud': '/livox/lidar', 'cloud_type': 'livox',
-                              'auto_start': auto}]),
+                              'auto_start': auto,
+                              # the explorer's map update made each step 200-400 ms on the
+                              # Nano (velocity at 2-5 Hz, the 11-27 wobble): off on the real drone
+                              'explore_fallback': False,
+                              # a stalled step holds still instead of replaying an old velocity
+                              'stale_s': 0.5}]),
         ]
 
     # camera light for the dark maze; colors and pins in hydrone_leds
