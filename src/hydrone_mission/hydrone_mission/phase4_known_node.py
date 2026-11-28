@@ -20,6 +20,7 @@ dbg  /hydrone/maze/{phase,path,markers}
 The core is stepped on each beams message (one per scan).
 """
 import math
+import traceback
 from types import SimpleNamespace
 
 import numpy as np
@@ -39,7 +40,7 @@ from hydrone_confined.core.known_map import KnownMap
 from hydrone_confined.nodes.rosutil import cloud_xyz, livox_custom_xyz, quat_to_rpy, stamp_s
 from hydrone_mission.mavros_glue import MavrosMissionNode
 from hydrone_mission.phase4.explore_mission import Mission, MissionParams
-from hydrone_mission.phase4.known_mission import HANDOVER_BANDS, KnownMission, KnownParams
+from hydrone_mission.phase4.known_mission import HANDOVER_BANDS, Command, KnownMission, KnownParams
 
 
 def beams_of(m):
@@ -163,7 +164,15 @@ class KnownNode(MavrosMissionNode):
         xyz, yaw = self.pose
         pose = np.array([xyz[0], xyz[1], xyz[2], yaw])
         qr, self.qr_new = self.qr_new, []
-        cmd = self.mission.step(t, pose, fix, qr, self._scan_nav(), self.mode, odom=self.lio)
+        try:
+            cmd = self.mission.step(t, pose, fix, qr, self._scan_nav(), self.mode, odom=self.lio)
+        except Exception:
+            # a dead node leaves the drone hovering with nobody flying it (11-28 warmup): land
+            self.get_logger().error('mission step raised, LANDING:\n' + traceback.format_exc())
+            self.mission.phase = 'LAND'
+            self.act(Command('land', debug={'phase': 'LAND', 'source': 'odom', 'qr': [],
+                                            'fallback_used': ['crashed'], 'path': None}), t)
+            return
         self.pub_source.publish(String(data=cmd.source))
         self.act(cmd, t)
 

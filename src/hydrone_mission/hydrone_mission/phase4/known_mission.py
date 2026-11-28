@@ -121,6 +121,7 @@ class KnownMission:
         self._blocked_since = None
         self._search = []
         self._shift = {}                        # passage name -> offset found along its wall
+        self._entry_tries = 0
         self._search_open = []
         self._crawl_fails = {}
         self._goal = None
@@ -507,6 +508,16 @@ class KnownMission:
                 run = run + [o] if ok else []
                 if len(run) > len(best):
                     best = run
+            if not best and self._cross['from'] is None:
+                # the entrance: there's no room to replan from, and "closed" outside
+                # is far more likely our pose than the rulebook. Back out and retry once
+                self._entry_tries += 1
+                if self._entry_tries > 1:
+                    self.go('LAND', f'{p.name} still looks closed')
+                else:
+                    self._shift.pop(p.name, None)
+                    self.go('ENTRY_HOLD', f'{p.name} looks closed, backing out to try again')
+                return self._hover(pos, pos[:2], pos[2], self.p.v_crawl)
             if not best:
                 self.graph_block(p)
                 self._replan(pos, f'{p.name} is walled up')

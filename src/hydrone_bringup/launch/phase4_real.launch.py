@@ -191,7 +191,8 @@ def _launch_setup(context, *args, **kwargs):
                               # Nano (velocity at 2-5 Hz, the 11-27 wobble): off on the real drone
                               'explore_fallback': False,
                               # a stalled step holds still instead of replaying an old velocity
-                              'stale_s': 0.5}]),
+                              # (0.5 held still 6x in the 11-28 warmup: scans stall that long in flight)
+                              'stale_s': 1.0}]),
         ]
 
     # camera light for the dark maze; colors and pins in hydrone_leds
