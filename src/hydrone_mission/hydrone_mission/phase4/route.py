@@ -10,8 +10,8 @@ the exit. Each room gets look points: its centre, or two along the long side
 when it is long. At a look point the drone turns once around so a camera
 sees every wall (QR codes).
 
-When the map knows where the QR codes are (km.qr), only the rooms holding one
-get looks: one per code, standing qr_standoff in front of it, facing it.
+When the map knows where the QR codes are (km.qr) and graph.use_qr, only the
+rooms holding one get looks: one per code, standing qr_standoff in front of it, facing it.
 
 Legs, in order:
   ('look', room, xy[, yaw])     go there inside the room, turn around (or face yaw)
@@ -58,6 +58,7 @@ class RoomGraph:
                 seam = self._open_seam(self.rooms[na], self.rooms[nb], cruise_z)
                 if seam is not None:
                     self.edges.append(Edge(na, nb, 'open', seam=seam))
+        self.use_qr = True              # face km.qr when there are any (see plan_tour)
         self.entry = self._room_behind('entry')
         self.exit = self._room_behind('exit')
 
@@ -195,7 +196,7 @@ def plan_tour(graph, start, visited=(), end=None):
 
     def visit(r):
         seen.add(r)
-        if graph.km.qr:
+        if graph.km.qr and graph.use_qr:
             for q, yaw in qr_looks(graph, r):
                 legs.append(('look', r, q, yaw))
             return

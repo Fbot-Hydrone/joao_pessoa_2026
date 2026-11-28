@@ -93,6 +93,8 @@ class KnownMission:
         self.p = params or KnownParams()
         self.graph = RoomGraph(known_map, self.p.cruise_z)
         self.explore = explore if self.p.explore_fallback else None
+        # face known QR codes only without the explorer: its map is built from the full spins
+        self.graph.use_qr = self.explore is None
         self.obst = BeamObstacles(self.p.guard)
         self.nav = Navigator(self.p.nav, self.obst)
         self.nav.p.goal_tol = self.p.goal_tol
