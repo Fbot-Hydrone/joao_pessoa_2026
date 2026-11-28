@@ -64,6 +64,7 @@ class KnownParams:
     search_span: float = 0.6       # sweep this far either side of where the gap should be
     search_step: float = 0.2
     map_wait_s: float = 8.0         # waiting for a flyable map pose before going in
+    z_bias: float = 0.0             # m the nav z reads below the truth (real LIO: ~0.2, by the rangefinder)
     pad_wait_s: float = 6.0         # and on the pad before taking off
     pad_still: float = 0.15         # m the pose may move while sitting on the pad
     goal_tol: float = 0.12
@@ -205,6 +206,7 @@ class KnownMission:
         if self.t0 is None:
             self.t0, self.t_phase = t, t
         pos = np.asarray(pose[:3], dtype=float)
+        pos[2] += self.p.z_bias
         yaw = float(pose[3])
         self._pos, self.fix, self.mode = pos, fix, mode
         if fix is not None and fix.sectors is not None:

@@ -62,6 +62,7 @@ class KnownNode(MavrosMissionNode):
             ('v_crawl', 0.15),
             ('spin', True),
             ('qr_target', 5),
+            ('z_bias', 0.0),
             ('explore_fallback', True),
             ('cloud', '/livox/lidar_pc'),
             ('cloud_type', 'pc2'),              # pc2 / livox
@@ -74,7 +75,7 @@ class KnownNode(MavrosMissionNode):
         self.km = KnownMap.from_yaml(p['map_yaml'])
         kp = KnownParams(out_z=p['out_z'], cruise_z=p['cruise_z'], v_in=p['v_in'], v_out=p['v_out'],
                          v_crawl=p['v_crawl'], spin=bool(p['spin']), qr_target=int(p['qr_target']),
-                         explore_fallback=bool(p['explore_fallback']))
+                         explore_fallback=bool(p['explore_fallback']), z_bias=float(p['z_bias']))
         ex = Mission(MissionParams(flight_z=kp.out_z, inside_bands=HANDOVER_BANDS)) if kp.explore_fallback else None
         self.mission = KnownMission(self.km, kp, explore=ex,
                                     logger=lambda m: self.get_logger().info(f'[known] {m}'))

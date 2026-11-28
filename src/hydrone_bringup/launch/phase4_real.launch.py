@@ -192,7 +192,10 @@ def _launch_setup(context, *args, **kwargs):
                               'explore_fallback': False,
                               # a stalled step holds still instead of replaying an old velocity
                               # (0.5 held still 6x in the 11-28 warmup: scans stall that long in flight)
-                              'stale_s': 1.0}]),
+                              'stale_s': 1.0,
+                              # the LIO z read ~0.2 m low in the air on 11-27/28 (rangefinder):
+                              # flew the entrance into its top. Heights are flown on z + this
+                              'z_bias': 0.2}]),
         ]
 
     # camera light for the dark maze; colors and pins in hydrone_leds
