@@ -90,7 +90,7 @@ def _launch_setup(context, *args, **kwargs):
             output='screen',
             parameters=[os.path.join(lio_pkg, 'config', 'fast_lio_mid360_real.yaml')],
         )]
-    elif backend == 'superlio' and voxel in ('fine', 'coarse'):
+    elif backend == 'superlio' and voxel in ('fine', 'medium', 'coarse'):
         lio = [
             Node(package='super_lio', executable='super_lio_node', name='super_lio',
                  output='screen',
@@ -99,7 +99,7 @@ def _launch_setup(context, *args, **kwargs):
         ]
     else:
         raise RuntimeError(f"lio:={backend} lio_voxel:={voxel}: lio is superlio or fastlio, "
-                           "lio_voxel fine or coarse")
+                           "lio_voxel fine, medium or coarse")
 
     adapter = Node(
         package='hydrone_lio', executable='lio_odom_adapter', output='screen',
@@ -243,7 +243,7 @@ def generate_launch_description():
                         'On the Jetson Nano FAST-LIO keeps up only at 0.4 m voxels.'),
         DeclareLaunchArgument(
             'lio_voxel', default_value='fine',
-            description='Super-LIO voxels: fine (0.1 m, the maze) or coarse (0.4/0.5 m, '
+            description='Super-LIO voxels: fine (0.1 m, the maze), medium (0.2 m) or coarse (0.4/0.5 m, '
                         'phase 3). FAST-LIO always runs fast_lio_mid360_real.yaml.'),
         DeclareLaunchArgument(
             'gate', default_value='false',
