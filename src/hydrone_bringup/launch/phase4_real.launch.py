@@ -182,7 +182,9 @@ def _launch_setup(context, *args, **kwargs):
                  parameters=[{'map_yaml': map_yaml, 'cloud': '/livox/lidar', 'cloud_type': 'livox',
                               'mount_xyz': mount_xyz}]),
             Node(package='hydrone_confined', executable='pose_mux_node', name='pose_mux', output='screen',
-                 parameters=[{'map_yaml': map_yaml, 'odom': '/hydrone/lio/odom'}]),
+                 # the LIO z is right to 1 cm (11-28 hover); the map's drifted 0.2 m and the mux
+                 # dragged the flying pose with it: z stays the LIO's
+                 parameters=[{'map_yaml': map_yaml, 'odom': '/hydrone/lio/odom', 'hold_z': True}]),
             Node(package='hydrone_mission', executable='phase4_known_node', output='screen',
                  parameters=[{'map_yaml': map_yaml, 'lidar_mount': mount_xyz,
                               'cloud': '/livox/lidar', 'cloud_type': 'livox',
@@ -195,8 +197,8 @@ def _launch_setup(context, *args, **kwargs):
                               'stale_s': 1.0,
                               # the LIO z read ~0.2 m low in the air on 11-27/28 (rangefinder):
                               # flew the entrance into its top. Heights are flown on z + this
-                              'z_bias': 0.2,
-                              # z_bias_rng:=true learns it from the rangefinder instead (from 0.2)
+                              'z_bias': 0.0,             # was 0.2: the error was the mux's (hold_z now)
+                              # z_bias_rng:=true learns it from the rangefinder instead
                               'z_bias_rng': lc('z_bias_rng').lower() == 'true'}]),
         ]
 

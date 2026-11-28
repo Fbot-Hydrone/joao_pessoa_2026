@@ -74,6 +74,7 @@ class MuxParams:
     max_odom_speed: float = 1.2         # m/s; faster odometry (step or velocity) is lying
     map_only_tau: float = 0.2           # s, smoothing of the map pose when it flies alone
     odom_sane_s: float = 1.0            # odometry must look sane this long before it's trusted again
+    hold_z: bool = False                # the anchor's z is never pulled to the map's (on the map alone, z is still the map's)
 
 
 class PoseMux:
@@ -217,6 +218,8 @@ class PoseMux:
         if fast:
             k = min(1.0, dt / self.p.tau_map)
             xy_cap, yaw_cap, z_cap = self.p.map_xy_rate * dt, self.p.map_yaw_rate * dt, self.p.map_z_rate * dt
+            if self.p.hold_z:
+                z_cap = 0.0
         else:
             k = min(1.0, dt / self.p.tau_odom)
             xy_cap, yaw_cap, z_cap = self.p.anchor_xy_rate * dt, self.p.anchor_yaw_rate * dt, 0.0

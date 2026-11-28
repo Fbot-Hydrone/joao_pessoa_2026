@@ -57,9 +57,11 @@ class PoseMuxNode(Node):
             ('track', True),
             ('tau_map', 0.3),
             ('map_timeout', 1.0),
+            ('hold_z', False),
         ])}
         self.par = p
-        self.mux = PoseMux(MuxParams(tau_map=p['tau_map'], map_timeout=p['map_timeout']),
+        self.mux = PoseMux(MuxParams(tau_map=p['tau_map'], map_timeout=p['map_timeout'],
+                                     hold_z=bool(p['hold_z'])),
                            logger=lambda m: self.get_logger().info(m))
         self.mux.track = bool(p['track'])
         self.prior = None
