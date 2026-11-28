@@ -2,8 +2,10 @@
 """
 qr_reader_node — reads QR codes off a camera it opens itself, no image topic.
 
-out  /hydrone/qr   std_msgs/String, each accepted text ONCE, the first time it
-                   is read (transient local: a late subscriber still gets them)
+out  /hydrone/qr       std_msgs/String, each accepted text ONCE, the first time it
+                       is read (transient local: a late subscriber still gets them)
+     /hydrone/qr/seen  std_msgs/String, everything read so far, e.g. "2/5: A C"
+                       (transient local: `ros2 topic echo` it any time)
 
 Params:
   camera     /dev/videoN, a /dev/v4l/by-id path, an index, or a video file /
@@ -13,10 +15,13 @@ Params:
   backend    crop (default) | opencv | wechat, see hydrone_vision/qr_reader.py
   accept     texts that count, default the Phase 4 letters A-E
   show       preview window with the frame and what was read (laptop only)
+  save_dir   '' = off; else each new read saves the frame there as
+             <HHMMSS>_<text>.jpg, with what was read written on it
 
 Each read is printed for the judge and the log; a decoded text outside
 `accept` is printed once as well, and not published.
 """
+import os
 import threading
 import time
 
@@ -43,12 +48,17 @@ class QrReaderNode(Node):
             ('accept', list(LETTERS)),
             ('topic', '/hydrone/qr'),
             ('show', False),
+            ('save_dir', ''),
         ])}
         self.p = p
         self.reader = Reader(p['backend'], p['accept'])
         qos = QoSProfile(depth=20, reliability=ReliabilityPolicy.RELIABLE,
                          durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.pub = self.create_publisher(String, p['topic'], qos)
+        self.pub_seen = self.create_publisher(String, p['topic'] + '/seen', qos)
+        self.pub_seen.publish(String(data=f"0/{len(self.reader.accept)}: -"))
+        if p['save_dir']:
+            os.makedirs(p['save_dir'], exist_ok=True)
 
         src = str(self.get_parameter('camera').value)
         self.cap = cv2.VideoCapture(int(src) if src.isdigit() else src)
@@ -86,9 +96,11 @@ class QrReaderNode(Node):
             n += 1
             for t in new:
                 self.pub.publish(String(data=t))
-                self.get_logger().info(
-                    f'[FASE 4] QR LIDO: {t}   ({len(self.reader.seen)}/{len(self.reader.accept)}: '
-                    f"{' '.join(self.reader.seen)})")
+                seen = f"{len(self.reader.seen)}/{len(self.reader.accept)}: {' '.join(self.reader.seen)}"
+                self.pub_seen.publish(String(data=seen))
+                self.get_logger().info(f'[FASE 4] QR LIDO: {t}   ({seen})')
+                if self.p['save_dir']:
+                    self._snapshot(frame, t, seen)
             for t in odd:
                 self.get_logger().warn(f"QR fora da lista, nao conta: '{t}'")
             if self.p['show']:
@@ -98,6 +110,18 @@ class QrReaderNode(Node):
                                        f'{1000 * t_dec / max(n, 1):.0f} ms each')
                 n, t_dec, t_stat = 0, 0.0, time.time()
             time.sleep(max(0.0, period - (time.time() - t0)))
+
+    def _snapshot(self, frame, text, seen):
+        img = frame.copy()
+        stamp = time.strftime('%H%M%S')
+        for k, (s, y) in enumerate(((f'QR {text}', 40), (f'{stamp}  lidos {seen}', 75))):
+            cv2.putText(img, s, (10, y), cv2.FONT_HERSHEY_SIMPLEX, 1.0 if k == 0 else 0.7,
+                        (0, 0, 255), 2)
+        path = os.path.join(self.p['save_dir'], f'{stamp}_{text}.jpg')
+        if cv2.imwrite(path, img):
+            self.get_logger().info(f'QR {text}: frame saved to {path}')
+        else:
+            self.get_logger().warn(f'QR {text}: could not write {path}')
 
     def _preview(self, frame):
         cv2.putText(frame, 'lidos: ' + (' '.join(self.reader.seen) or '-'), (10, 30),

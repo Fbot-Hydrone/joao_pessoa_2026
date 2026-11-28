@@ -216,7 +216,8 @@ def from_known_map(km, yaw_error=0.0, xy_error=(0.0, 0.0), perturb=None, qr=None
 
     yaw_error / xy_error: how far the drone really sits from the map's takeoff pose.
     perturb: {opening name: None (walled up) | {'u': .., 'z': ..} (moved/resized)}.
-    qr: {letter: (xy, z, normal)} or an int n to scatter n codes on inner walls.
+    qr: {letter: (xy, z, normal)}, an int n to scatter n codes on inner walls, or
+        'map' for the map's own km.qr (letters A, B, .. in the map's order).
     """
     perturb = perturb or {}
     boxes, openings = [], {}
@@ -261,6 +262,8 @@ def from_known_map(km, yaw_error=0.0, xy_error=(0.0, 0.0), perturb=None, qr=None
                   layout=km.name or 'known_map')
     if isinstance(qr, int):
         qr = scatter_qr(km, world, qr, seed)
+    elif qr == 'map':
+        qr = {'ABCDEFGH'[i]: (q['xy'], q['z'], q['normal']) for i, q in enumerate(km.qr)}
     world.meta['qr'] = qr or {}
     return world
 

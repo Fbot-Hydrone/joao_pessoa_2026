@@ -58,6 +58,7 @@ class KnownParams:
     spin: bool = True               # turn around at each look point (camera)
     spin_rate: float = 0.8          # rad/s
     look_hold: float = 1.0          # s when not spinning
+    qr_hold: float = 3.0            # s facing a known QR code (the reader decodes at ~2 Hz)
     qr_target: int = 5
     verify_s: float = 1.5
     passage_clear: float = 0.3      # forward beam must reach this past the wall line
@@ -117,6 +118,7 @@ class KnownMission:
         self._raster(self.p.out_z, 'out')
         self._raster(self.p.cruise_z, 'in')
         self._spun = 0.0
+        self._t_faced = None
         self._last_yaw = None
         self._blocked_since = None
         self._search = []
@@ -395,6 +397,7 @@ class KnownMission:
         if arrived:
             if self.leg and self.leg[0] == 'look':
                 self._spun = 0.0
+                self._t_faced = None
                 self.visited.add(self.leg[1])
                 self.go('LOOK')
             else:
@@ -408,6 +411,21 @@ class KnownMission:
 
     def _ph_look(self, pos, yaw):
         z = self.p.cruise_z
+        if self.leg and len(self.leg) > 3:
+            # a known QR code: turn to face it, then hold for the reader
+            err = (self.leg[3] - yaw + np.pi) % (2 * np.pi) - np.pi
+            if abs(err) > 0.1:
+                self._t_faced = None
+                if self.elapsed() > 15.0:
+                    self.say(f'could not face the QR code in {self.leg[1]}, going on')
+                    self._next_leg(pos)
+                rate = float(np.clip(1.5 * err, -self.p.spin_rate, self.p.spin_rate))
+                return self._hover(pos, self._goal, z, self.p.v_in, yaw_rate=rate)
+            if self._t_faced is None:
+                self._t_faced = self.t
+            if self.t - self._t_faced >= self.p.qr_hold:
+                self._next_leg(pos)
+            return self._hover(pos, self._goal, z, self.p.v_in)
         if self.p.spin:
             if self._spun >= 2 * np.pi:
                 self._next_leg(pos)

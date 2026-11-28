@@ -209,7 +209,8 @@ def _launch_setup(context, *args, **kwargs):
     # QR codes off the front camera -> /hydrone/qr (the known mission counts them)
     qr = []
     if lc('qr').lower() == 'true':
-        qp = {'camera': lc('qr_camera')}
+        qp = {'camera': lc('qr_camera'), 'rate_hz': float(lc('qr_rate')),
+              'save_dir': lc('qr_save_dir')}
         if lc('qr_backend'):
             qp['backend'] = lc('qr_backend')
         qr = [Node(package='hydrone_vision', executable='qr_reader_node', output='screen',
@@ -272,6 +273,11 @@ def generate_launch_description():
             description='qr_reader_node on the front camera, publishing /hydrone/qr. '
                         'false when something else holds the camera (phase 3 gestures).'),
         DeclareLaunchArgument('qr_camera', default_value='/dev/video0'),
+        DeclareLaunchArgument('qr_rate', default_value='2.0',
+                              description='decode rate (Hz): 5 cost ~40% of a Nano core next to the LIO'),
+        DeclareLaunchArgument('qr_save_dir', default_value='/ws/maps/qr_reads',
+                              description="frame saved on each new read; /ws/maps is the host's "
+                                          "<worktree>/maps. '' = off."),
         DeclareLaunchArgument('qr_backend', default_value='',
                               description="hydrone_vision/qr_reader.py backend; '' = the node's default."),
         OpaqueFunction(function=_launch_setup),

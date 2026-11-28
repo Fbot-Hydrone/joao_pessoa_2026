@@ -88,3 +88,14 @@ rooms:
   - {name: t2,    x: [5.03, 5.97], y: [1.03, 1.92]}
   - {name: r5,    x: [6.03, 6.99], y: [0.08, 1.92]}
   - {name: r6,    x: [7.05, 7.92], y: [0.08, 1.92]}
+
+# QR codes as published by the organisers on 2026-11-28 (red dots on the plan,
+# qr-positions.png): which letter is where isn't known. at = point on the wall
+# face (read off the drawing, +-0.2 m along the wall), faces = into the room,
+# z = mid height (the real ones sit somewhat lower or higher).
+qr:
+  - {name: l_end,   at: [3.99, 0.47], faces: [-1, 0], z: 0.75}   # L room, lower arm, on l_end
+  - {name: l_front, at: [4.55, 1.92], faces: [0, -1], z: 0.75}   # L room, upper arm, front wall
+  - {name: b2_back, at: [5.54, 0.08], faces: [0, 1],  z: 0.75}   # b2, back wall
+  - {name: r5_back, at: [6.45, 0.08], faces: [0, 1],  z: 0.75}   # r5, back wall
+  - {name: r5_x7,   at: [6.99, 1.58], faces: [-1, 0], z: 0.75}   # r5, on x7
